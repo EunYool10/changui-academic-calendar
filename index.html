@@ -61,14 +61,14 @@
     {"start":"2026-12-30","end":"2026-12-30","title":"금요일 시간표 운영","category":"school"},
     {"start":"2026-12-31","end":"2026-12-31","title":"졸업식, 종업식","category":"school"}
   ]</script>
-  <script defer src="app.js?v=20261127-5"></script>
+  <script defer src="app.js?v=20261206-1"></script>
 </head>
 <body>
   <main class="page-shell">
     <section id="hero" class="hero">
       <div class="hero-copy"><p class="eyebrow">창의경영고등학교 <span id="heroYear">2026</span></p><h1>학사 일정</h1><p class="intro">달을 넘겨 날짜별 일정을 확인하세요.</p><div class="hero-meta"><span>1월 — 12월</span><span class="meta-divider">/</span><span id="eventCount">35개 일정</span></div></div>
       <aside class="dday" id="dday" aria-label="다가오는 일정"></aside>
-      <div class="staff-actions"><button id="loginBtn" class="quiet-button" type="button">교직원 로그인</button><button id="adminBtn" class="solid-button" type="button" hidden>일정 관리</button><button id="logoutBtn" class="quiet-button" type="button" hidden>로그아웃</button></div>
+      <div class="staff-actions"><button id="loginBtn" class="quiet-button" type="button">관리자 로그인</button><button id="adminBtn" class="solid-button" type="button" hidden>일정 관리</button><button id="logoutBtn" class="quiet-button" type="button" hidden>로그아웃</button></div>
     </section>
     <div class="view-bar">
       <div class="seg-group"><span class="seg-label" id="gradeLabel">학년</span><div class="seg" id="gradeFilter" role="group" aria-labelledby="gradeLabel"><button type="button" data-grade="" aria-pressed="true">전체</button><button type="button" data-grade="1" aria-pressed="false">1학년</button><button type="button" data-grade="2" aria-pressed="false">2학년</button><button type="button" data-grade="3" aria-pressed="false">3학년</button></div></div>
@@ -108,8 +108,8 @@
   <dialog id="loginDialog" class="dialog">
     <form id="loginForm" class="dialog-card">
       <button type="button" class="close" data-close aria-label="닫기">×</button>
-      <p class="eyebrow">교직원 전용</p>
-      <h2>교직원 로그인</h2>
+      <p class="eyebrow">관리자 전용</p>
+      <h2>관리자 로그인</h2>
       <p class="dialog-copy">학교에서 받은 관리자 아이디로 로그인하면 학사 일정을 추가·수정·삭제할 수 있습니다.</p>
       <label>아이디<input id="loginId" autofocus autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" required></label>
       <label>비밀번호<input type="password" id="password" autocomplete="current-password" required></label>
