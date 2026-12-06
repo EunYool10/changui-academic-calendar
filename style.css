@@ -211,7 +211,7 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 10px; }
 .spacer { flex: 1; }
 .manage-list-title { padding: 14px 0 8px; border-top: 1px solid var(--line); font: 15px var(--serif); }
-.manage-list-title span { margin-left: 6px; color: var(--muted); font: 12px var(--sans); }
+.manage-list-title span { margin-left: 6px; color: var(--muted); font: 12px var(--sans); word-break: keep-all; }
 .manage-list { max-height: 200px; overflow: auto; }
 .manage-row { display: grid; width: 100%; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 10px; padding: 10px 4px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--muted); text-align: left; font: 13px var(--serif); }
 .manage-row b { color: var(--ink); font-weight: 400; }
@@ -427,6 +427,16 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .log-detail { color: #4d5850; font: 12.5px/1.55 var(--event); overflow-wrap: anywhere; word-break: keep-all; }
 .log-box + .quiet-button { margin-top: 10px; }
 #trashMessage:empty, #logMessage:empty { display: none; }
+.log-act.notice { color: var(--gold); }
+
+/* One-line notice: a plain band above the header, shown until its end date. */
+.notice-bar { display: flex; align-items: baseline; gap: 12px; margin: 0; padding: 11px clamp(20px, 3.4vw, 44px); border-bottom: 1px solid #e3d9bd; background: var(--gold-wash); color: var(--ink); font: 15px/1.5 var(--serif); word-break: keep-all; overflow-wrap: anywhere; }
+.notice-bar b { flex: none; color: var(--brick); font: 700 13px/1.5 var(--sans); }
+.notice-form { margin-top: 16px; }
+.notice-now { margin: 0 0 2px; color: var(--muted); font-size: 12.5px; }
+.form-grid.notice-grid { grid-template-columns: minmax(0, 1fr) 170px; }
+.neis-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: -8px 0 16px; padding: 10px 12px; border: 1px solid #e3d9bd; border-radius: 6px; background: var(--gold-wash); color: var(--ink); font-size: 13px; line-height: 1.5; word-break: keep-all; }
+.neis-notice[hidden] { display: none; }
 
 /* Laptops: a little less padding so the grid keeps roomy cells. */
 @media (max-width: 1200px) {
@@ -490,6 +500,8 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   .bulk-table td:first-child { width: 34%; font-size: 12px; white-space: normal; }
   .bulk-table td:nth-child(2) { word-break: keep-all; }
   .tab-more { display: none; }
+  .form-grid.notice-grid { grid-template-columns: 1fr; }
+  .notice-bar { padding: 10px var(--gutter); font-size: 14px; }
   .manage-tabs button { flex: 1 1 auto; padding: 9px 8px; }
   .ics-buttons { grid-template-columns: 1fr; }
   #subUrl { font-size: 16px; }
@@ -509,7 +521,7 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   :root { --paper: #fff; }
   html, body { padding: 0; background: #fff; }
   .page-shell { width: 100%; min-height: 0; border: 0; border-radius: 0; background: #fff; }
-  .hero, .view-bar, .site-footer, .month-controls, #agenda, .legend-note, .year-tools, .year-note, dialog { display: none !important; }
+  .notice-bar, .hero, .view-bar, .site-footer, .month-controls, #agenda, .legend-note, .year-tools, .year-note, dialog { display: none !important; }
   .calendar-layout { display: block; }
   #calendar, .year-view { padding: 0; }
   .day { min-height: 92px; }

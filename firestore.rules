@@ -56,7 +56,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['at', 'by', 'action', 'title', 'detail', 'eventId'])
         && d.at == request.time
         && d.by == loginId()
-        && d.action in ['add', 'edit', 'delete', 'restore', 'bulk', 'purge']
+        && d.action in ['add', 'edit', 'delete', 'restore', 'bulk', 'purge', 'notice']
         && d.title is string && d.title.size() <= 120
         && (!('detail' in d) || (d.detail is string && d.detail.size() <= 500))
         && (!('eventId' in d) || (d.eventId is string && d.eventId.size() <= 64));
@@ -84,13 +84,25 @@ service cloud.firestore {
       allow delete: if isAdmin() && resource.data.at < request.time - duration.value(365, 'd');
     }
 
+    // 한 줄 공지: 80자까지, until(이 날짜까지 보임), 올린 시각(서버 시각)
+    function validNotice(d) {
+      return d.keys().hasAll(['text', 'until', 'updatedAt'])
+        && d.keys().hasOnly(['text', 'until', 'updatedAt'])
+        && d.text is string && d.text.size() > 0 && d.text.size() <= 80
+        && isDate(d.until)
+        && d.updatedAt == request.time;
+    }
+
     // meta/site.updatedAt: 일정을 추가·수정·삭제할 때마다 관리자가 남기는 마지막 수정 시각(바닥글 표시용)
+    // meta/notice: 달력 맨 위의 한 줄 공지(관리자가 올리고 내림)
     match /meta/{docId} {
       allow read: if true;
-      allow create, update: if isAdmin() && docId == 'site'
-        && request.resource.data.keys().hasOnly(['updatedAt'])
-        && request.resource.data.updatedAt is timestamp;
-      allow delete: if false;
+      allow create, update: if isAdmin() && (
+        (docId == 'site'
+          && request.resource.data.keys().hasOnly(['updatedAt'])
+          && request.resource.data.updatedAt is timestamp)
+        || (docId == 'notice' && validNotice(request.resource.data)));
+      allow delete: if isAdmin() && docId == 'notice';
     }
 
     match /staff/{uid} {
