@@ -10,29 +10,78 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // 로그인 아이디: "admin@changui-calendar.firebaseapp.com"의 "admin"
+    function loginId() {
+      return request.auth.token.email.split('@')[0];
+    }
+
     function isDate(v) {
       return v is string && v.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
     }
 
-    // 선택 항목: note(메모), createdAt(한 건씩 추가한 시각), changedAt·prevStart·prevEnd(날짜를 바꾼 시각과 바뀌기 전 날짜)
-    function validEvent(d) {
+    // 선택 항목: note(메모), link(관련 링크), createdAt(한 건씩 추가한 시각), changedAt·prevStart·prevEnd(날짜를 바꾼 시각과 바뀌기 전 날짜)
+    function eventKeys() {
+      return ['start', 'end', 'title', 'category', 'updatedAt', 'note', 'link', 'createdAt', 'changedAt', 'prevStart', 'prevEnd'];
+    }
+
+    function eventValues(d) {
       return d.keys().hasAll(['start', 'end', 'title', 'category'])
-        && d.keys().hasOnly(['start', 'end', 'title', 'category', 'updatedAt', 'note', 'createdAt', 'changedAt', 'prevStart', 'prevEnd'])
         && isDate(d.start) && isDate(d.end) && d.start <= d.end
         && d.title is string && d.title.size() > 0 && d.title.size() <= 100
         && d.category in ['school', 'exam', 'holiday']
         && (!('updatedAt' in d) || d.updatedAt is timestamp)
         && (!('note' in d) || (d.note is string && d.note.size() <= 300))
+        && (!('link' in d) || (d.link is string && d.link.size() <= 500 && d.link.matches('^https?://[^\\s]+$')))
         && (!('createdAt' in d) || d.createdAt is timestamp)
         && (!('changedAt' in d) || d.changedAt is timestamp)
         && (!('prevStart' in d) || isDate(d.prevStart))
         && (!('prevEnd' in d) || isDate(d.prevEnd));
     }
 
+    function validEvent(d) {
+      return d.keys().hasOnly(eventKeys()) && eventValues(d);
+    }
+
+    // 휴지통: 지운 일정 그대로 + 지운 시각(서버 시각)과 지운 관리자 아이디
+    function validTrash(d) {
+      return d.keys().hasOnly(eventKeys().concat(['deletedAt', 'deletedBy']))
+        && eventValues(d)
+        && d.deletedAt == request.time
+        && d.deletedBy == loginId();
+    }
+
+    // 수정 기록: 시각은 서버 시각, 이름은 로그인한 관리자 아이디로만 남길 수 있습니다.
+    function validLog(d) {
+      return d.keys().hasAll(['at', 'by', 'action', 'title'])
+        && d.keys().hasOnly(['at', 'by', 'action', 'title', 'detail', 'eventId'])
+        && d.at == request.time
+        && d.by == loginId()
+        && d.action in ['add', 'edit', 'delete', 'restore', 'bulk', 'purge']
+        && d.title is string && d.title.size() <= 120
+        && (!('detail' in d) || (d.detail is string && d.detail.size() <= 500))
+        && (!('eventId' in d) || (d.eventId is string && d.eventId.size() <= 64));
+    }
+
     match /events/{eventId} {
       allow read: if true;
       allow create, update: if isAdmin() && validEvent(request.resource.data);
       allow delete: if isAdmin();
+    }
+
+    // 지운 일정은 30일 동안 관리자만 보고 되살릴 수 있습니다(30일이 지나면 관리 창을 열 때 지웁니다).
+    match /trash/{eventId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validTrash(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 수정 기록은 고칠 수 없고, 1년이 지난 기록만 지울 수 있습니다.
+    match /log/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && validLog(request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin() && resource.data.at < request.time - duration.value(365, 'd');
     }
 
     // meta/site.updatedAt: 일정을 추가·수정·삭제할 때마다 관리자가 남기는 마지막 수정 시각(바닥글 표시용)
