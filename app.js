@@ -185,7 +185,7 @@
     }
   }
 
-  /* ---------- 교직원 로그인 (Firebase Auth REST) ---------- */
+  /* ---------- 관리자 로그인 (Firebase Auth REST) ---------- */
   const loginEmail = id => `${id.trim().toLowerCase()}@${cfg.staffDomain || fb.authDomain}`;
   const authError = code => {
     if (/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND|INVALID_EMAIL/.test(code)) return '아이디 또는 비밀번호가 맞지 않습니다.';
@@ -545,11 +545,10 @@
       cells += `<div class="pm-cell${red ? ' red' : dow === 6 ? ' sat' : ''}"><span class="pm-num">${n}</span>${list.map(e => `<span class="pm-ev ${e.isPublic ? 'public' : e.category}">${escapeHTML(e.title)}</span>`).join('')}</div>`;
     }
     cells += '<div class="pm-cell blank"></div>'.repeat((7 - (lead + days) % 7) % 7);
-    const site = `${location.host}${location.pathname.replace(/index.html$/, '')}`;
     return `<section class="pm"><header class="pm-head"><div><p>창의경영고등학교 · ${y}학년도 학사 일정${gradeFilter ? ` · ${gradeFilter}학년 기준` : ''}</p><h2>${m + 1}<small>월</small></h2></div>${PRINT_LEGEND}</header>`
       + `<div class="pm-week">${[...WEEKDAYS].map(w => `<span>${w}</span>`).join('')}</div>`
       + `<div class="pm-grid" style="--rows:${Math.ceil((lead + days) / 7)}">${cells}</div>`
-      + `<footer class="pm-foot"><span>일정은 학교 사정에 따라 바뀔 수 있습니다. 학교 공지와 함께 확인해 주세요.</span><span>${today.replace(/-/g, '.')} 인쇄 · ${escapeHTML(site)}</span></footer></section>`;
+      + `<footer class="pm-foot"><span>일정은 학교 사정에 따라 바뀔 수 있습니다. 학교 공지와 함께 확인해 주세요.</span><span>${today.replace(/-/g, '.')} 인쇄 · 은율 제작</span></footer></section>`;
   }
   function preparePrint(kind) {
     const sheet = $('printSheet'), y = printYear();
