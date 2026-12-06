@@ -899,7 +899,7 @@
   }
 
   /* ---------- 수정 기록: 누가 언제 무엇을 바꿨는지 (1년 보관) ---------- */
-  const ACTION_NAMES = { add: '추가', edit: '수정', delete: '삭제', restore: '되살림', bulk: '여러 건 추가', purge: '영구 삭제', notice: '공지' };
+  const ACTION_NAMES = { add: '추가', edit: '수정', delete: '삭제', restore: '되살림', bulk: '여러 건 추가', purge: '영구 삭제', notice: '공지', auto: '자동 추가' };
   const LOG_PAGE = 50;
   async function loadLog(more) {
     const btn = $('logMore');
@@ -941,7 +941,7 @@
     try {
       const n = (await neisSchedule(ny, () => {}, 2, 3)).filter(neisKeep).length;
       if (n < 3) return;
-      $('neisNoticeText').textContent = `나이스에 ${ny}학년도 학사일정이 올라왔습니다. 아직 달력에 넣지 않았습니다.`;
+      $('neisNoticeText').textContent = `나이스에 ${ny}학년도 학사일정이 올라왔습니다. 아침 9시쯤 자동으로 들어가고, 바로 넣으려면 불러오러 가기를 누르세요.`;
       $('neisNotice').dataset.year = String(ny);
       $('neisNotice').hidden = false;
     } catch {}
