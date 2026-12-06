@@ -10,6 +10,13 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'admin';
     }
 
+    // 나이스 자동 넣기 계정(neis-bot): role 'importer'. 일정 추가와 '자동 추가' 기록만 할 수 있고, 고치거나 지우지 못합니다.
+    function isImporter() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/staff/$(request.auth.uid))
+        && get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'importer';
+    }
+
     // 로그인 아이디: "admin@changui-calendar.firebaseapp.com"의 "admin"
     function loginId() {
       return request.auth.token.email.split('@')[0];
@@ -56,7 +63,7 @@ service cloud.firestore {
         && d.keys().hasOnly(['at', 'by', 'action', 'title', 'detail', 'eventId'])
         && d.at == request.time
         && d.by == loginId()
-        && d.action in ['add', 'edit', 'delete', 'restore', 'bulk', 'purge', 'notice']
+        && d.action in ['add', 'edit', 'delete', 'restore', 'bulk', 'purge', 'notice', 'auto']
         && d.title is string && d.title.size() <= 120
         && (!('detail' in d) || (d.detail is string && d.detail.size() <= 500))
         && (!('eventId' in d) || (d.eventId is string && d.eventId.size() <= 64));
@@ -64,7 +71,8 @@ service cloud.firestore {
 
     match /events/{eventId} {
       allow read: if true;
-      allow create, update: if isAdmin() && validEvent(request.resource.data);
+      allow create: if (isAdmin() || isImporter()) && validEvent(request.resource.data);
+      allow update: if isAdmin() && validEvent(request.resource.data);
       allow delete: if isAdmin();
     }
 
@@ -79,7 +87,8 @@ service cloud.firestore {
     // 수정 기록은 고칠 수 없고, 1년이 지난 기록만 지울 수 있습니다.
     match /log/{logId} {
       allow read: if isAdmin();
-      allow create: if isAdmin() && validLog(request.resource.data);
+      allow create: if validLog(request.resource.data)
+        && (isAdmin() || (isImporter() && request.resource.data.action == 'auto'));
       allow update: if false;
       allow delete: if isAdmin() && resource.data.at < request.time - duration.value(365, 'd');
     }
@@ -97,11 +106,11 @@ service cloud.firestore {
     // meta/notice: 달력 맨 위의 한 줄 공지(관리자가 올리고 내림)
     match /meta/{docId} {
       allow read: if true;
-      allow create, update: if isAdmin() && (
-        (docId == 'site'
+      allow create, update: if (
+          (isAdmin() || isImporter()) && docId == 'site'
           && request.resource.data.keys().hasOnly(['updatedAt'])
           && request.resource.data.updatedAt is timestamp)
-        || (docId == 'notice' && validNotice(request.resource.data)));
+        || (isAdmin() && docId == 'notice' && validNotice(request.resource.data));
       allow delete: if isAdmin() && docId == 'notice';
     }
 
