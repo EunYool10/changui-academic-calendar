@@ -1,0 +1,54 @@
+# 캘린더 구독 파일(feed/*.ics)을 한 시간마다 Firestore 일정으로 새로 만듭니다.
+# 바뀐 내용이 있을 때만 커밋하고, GitHub Pages가 그 커밋으로 사이트를 다시 올립니다.
+# 매일 0시(한국 시간)쯤에는 일정이 그대로여도 새로 만들어 해가 바뀌는 것과 콘솔에서 고친 일정을 반영합니다.
+name: Calendar feed
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  actions: write
+
+concurrency:
+  group: calendar-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build feed
+        run: |
+          if [ "$(date -u +%H)" = "15" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            node tools/build-feed.cjs --force
+          else
+            node tools/build-feed.cjs
+          fi
+      - name: Commit when changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$(git status --porcelain feed)" ]; then echo "바뀐 내용 없음"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feed
+          git commit -m "Update calendar feed"
+          git pull --rebase
+          git push
+          gh api -X POST "repos/${{ github.repository }}/pages/builds" > /dev/null || true
+      # 공개 저장소의 예약 실행은 60일 동안 활동이 없으면 꺼집니다. 실행할 때마다 다시 켜 둡니다.
+      - name: Keep the schedule on
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/feed.yml/enable"

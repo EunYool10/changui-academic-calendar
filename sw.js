@@ -15,6 +15,7 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.includes('/feed/')) return; // 캘린더 구독 파일은 저장하지 않고 늘 새로 받습니다.
 
   // 페이지는 항상 새로 받고, 받지 못할 때만 저장해 둔 페이지를 씁니다.
   if (req.mode === 'navigate') {
