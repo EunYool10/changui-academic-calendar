@@ -23,7 +23,7 @@
   const yearStart = `${YEAR}-01-01`, yearEnd = `${YEAR}-12-31`;
   let selected = today.startsWith(`${YEAR}-`) ? today : yearStart;
   let month = Number(selected.slice(5, 7)) - 1;
-  let events = [], publicHolidays = [], editingId = null, session = null;
+  let events = [], publicHolidays = [], editingId = null, session = null, notice = null;
   let view = 'calendar', listYear = YEAR, booted = false;
   const CACHE_KEY = 'changuiCalendarCache2', CACHE_MS = 5 * 60 * 1000; // 같은 브라우저에서는 5분 동안 다시 읽지 않습니다(무료 읽기 한도 절약)
   let lastTap = { day: '', at: 0 }; // 같은 날짜를 짧은 간격으로 두 번 누르면 편집 (마우스 더블 클릭·휴대폰 두 번 탭 공통)
@@ -104,6 +104,13 @@
     } catch { return null; }
   }
 
+  // 한 줄 공지: 관리자가 올린 공지를 '언제까지' 날짜(한국 시간)가 지나기 전까지 맨 위에 보여 줍니다.
+  const noticeLive = () => !!notice && !!notice.text && notice.until >= today;
+  function renderNotice() {
+    $('noticeBar').hidden = !noticeLive();
+    $('noticeBarText').textContent = noticeLive() ? notice.text : '';
+  }
+
   function applyYear() {
     document.title = `창의경영고등학교 · ${YEAR} 학사 달력`;
     $('heroYear').textContent = String(YEAR);
@@ -128,28 +135,33 @@
   const readCache = () => {
     try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return c && c.year === YEAR && Array.isArray(c.events) ? c : null; } catch { return null; }
   };
-  const writeCache = data => { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ year: YEAR, at: Date.now(), events: data.list, updatedAt: data.updatedAt })); } catch {} };
+  const writeCache = data => { try { localStorage.setItem(CACHE_KEY, JSON.stringify({ year: YEAR, at: Date.now(), events: data.list, updatedAt: data.updatedAt, notice: data.notice })); } catch {} };
+  const fromCache = c => ({ list: c.events, updatedAt: c.updatedAt, notice: c.notice || null });
   async function fetchEvents() {
     // 올해 1월 1일 이후에 끝나는 일정만 읽습니다. 지난 해 일정이 쌓여도 읽는 양이 늘지 않습니다.
     const r = await fetch(`${DOCS}:runQuery?key=${fb.apiKey}`, { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'events' }], where: { fieldFilter: { field: { fieldPath: 'end' }, op: 'GREATER_THAN_OR_EQUAL', value: { stringValue: yearStart } } } } }) });
     if (!r.ok) throw new Error(String(r.status));
     const list = (await r.json()).filter(x => x.document).map(x => fromDoc(x.document)).filter(e => e.start && e.end && e.title);
-    let updatedAt = '';
-    const m = await fetch(`${DOCS}/meta/site?key=${fb.apiKey}`);
+    // 마지막 수정 시각(meta/site)과 한 줄 공지(meta/notice, 없으면 404)
+    const [m, n] = await Promise.all(['site', 'notice'].map(id => fetch(`${DOCS}/meta/${id}?key=${fb.apiKey}`)));
+    let updatedAt = '', notice = null;
     if (m.ok) { const j = await m.json(); updatedAt = (j.fields && j.fields.updatedAt && j.fields.updatedAt.timestampValue) || ''; }
     if (!updatedAt) updatedAt = list.reduce((a, e) => (e.updatedAt > a ? e.updatedAt : a), '');
-    return { list, updatedAt };
+    if (n.ok) { const { v } = docValues(await n.json()); if (v('text') && v('until')) notice = { text: v('text'), until: v('until') }; }
+    return { list, updatedAt, notice };
   }
   async function loadEvents(fresh = false) {
     const cached = readCache();
     let data = null;
-    if (!fresh && cached && Date.now() - cached.at < CACHE_MS) data = { list: cached.events, updatedAt: cached.updatedAt };
+    if (!fresh && cached && Date.now() - cached.at < CACHE_MS) data = fromCache(cached);
     else if (fb) {
       try { data = await fetchEvents(); writeCache(data); }
-      catch { if (cached) data = { list: cached.events, updatedAt: cached.updatedAt }; } // 연결이 안 되면 마지막으로 받은 일정
+      catch { if (cached) data = fromCache(cached); } // 연결이 안 되면 마지막으로 받은 일정
     }
     events = (data ? data.list : JSON.parse($('initialEvents').textContent)).map(withMeta);
+    notice = data ? data.notice : null;
+    renderNotice();
     publicHolidays = holidaysFor(YEAR);
     $('eventCount').textContent = `${events.filter(inYear).length}개 일정`;
     renderDday();
@@ -431,7 +443,7 @@
   }
 
   /* ---------- 나이스 학사일정 불러오기 (관리자) ---------- */
-  async function neisSchedule(y, progress) {
+  async function neisSchedule(y, progress, from = 0, to = 11) { // from·to: 0 = 1월 … 11 = 12월
     const DAY = 86400000, ymd = t => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
     const rows = [];
     let calls = 0;
@@ -442,15 +454,16 @@
       const mid = a + Math.floor((b - a) / DAY / 2) * DAY;
       await grab(a, mid); await grab(mid + DAY, b);
     }
-    const months = Array.from({ length: 12 }, (_, m) => [Date.UTC(y, m, 1), Date.UTC(y, m + 1, 0)]);
+    const months = Array.from({ length: to - from + 1 }, (_, i) => [Date.UTC(y, from + i, 1), Date.UTC(y, from + i + 1, 0)]);
     let next = 0;
     await Promise.all(Array.from({ length: 4 }, async () => { while (next < months.length) { const [a, b] = months[next++]; await grab(a, b); } }));
     return rows;
   }
+  const neisKeep = r => r.EVENT_NM && r.SBTR_DD_SC_NM !== '공휴일' && !/토요휴업일/.test(r.EVENT_NM); // 학교가 넣은 일정만(토요휴업일·공휴일 제외)
   // 나이스는 하루에 한 줄씩 주므로 같은 일정이 날짜가 이어지면 기간 하나로 묶고, 붙여넣기 칸에 넣을 줄로 바꿉니다.
   function neisLines(rows) {
     const addDay = d => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
-    const items = rows.filter(r => r.EVENT_NM && r.SBTR_DD_SC_NM !== '공휴일' && !/토요휴업일/.test(r.EVENT_NM)).map(r => {
+    const items = rows.filter(neisKeep).map(r => {
       const name = r.EVENT_NM.trim();
       const g = [r.ONE_GRADE_EVENT_YN, r.TW_GRADE_EVENT_YN, r.THREE_GRADE_EVENT_YN].map((v, i) => (v === 'Y' ? i + 1 : 0)).filter(Boolean);
       return { day: `${r.AA_YMD.slice(0, 4)}-${r.AA_YMD.slice(4, 6)}-${r.AA_YMD.slice(6, 8)}`, title: withGrades(name, g.length === 3 ? [] : g),
@@ -818,7 +831,8 @@
     renderManageList();
     if (!$('adminDialog').open) $('adminDialog').showModal();
     // 관리 창을 열 때는 저장된 사본 대신 최신 일정을 다시 받아 옵니다(다른 관리자가 고친 내용 반영).
-    loadEvents(true).then(() => { render(); renderManageList(); if (!$('tabBulk').hidden) renderBulk(); });
+    fillNoticeForm();
+    loadEvents(true).then(() => { render(); renderManageList(); if (!$('tabBulk').hidden) renderBulk(); fillNoticeForm(); checkNextYear(); });
     if (!cleaned) { cleaned = true; cleanOld(); } // 30일 지난 휴지통·1년 지난 기록 정리(로그인한 동안 한 번)
   }
   let cleaned = false;
@@ -885,7 +899,7 @@
   }
 
   /* ---------- 수정 기록: 누가 언제 무엇을 바꿨는지 (1년 보관) ---------- */
-  const ACTION_NAMES = { add: '추가', edit: '수정', delete: '삭제', restore: '되살림', bulk: '여러 건 추가', purge: '영구 삭제' };
+  const ACTION_NAMES = { add: '추가', edit: '수정', delete: '삭제', restore: '되살림', bulk: '여러 건 추가', purge: '영구 삭제', notice: '공지' };
   const LOG_PAGE = 50;
   async function loadLog(more) {
     const btn = $('logMore');
@@ -903,6 +917,34 @@
     $('logList').innerHTML = logItems.length ? `<ol class="log-list">${logItems.map(l => `<li class="log-row"><span class="log-meta">${kstTime(l.at)} · ${escapeHTML(l.by)}</span><span class="log-line"><b class="log-act ${/^[a-z]+$/.test(l.action) ? l.action : ''}">${escapeHTML(ACTION_NAMES[l.action] || l.action)}</b>${escapeHTML(l.title)}</span>${l.detail ? `<small class="log-detail">${escapeHTML(l.detail)}</small>` : ''}</li>`).join('')}</ol>`
       : '<p class="empty-agenda">아직 기록이 없습니다. 이 기능이 생긴 뒤의 추가·수정·삭제부터 남습니다.</p>';
     $('logMore').hidden = !hasMore;
+  }
+
+  /* ---------- 한 줄 공지 올리기·내리기 ---------- */
+  const addDays = (d, n) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+  function fillNoticeForm() {
+    const live = noticeLive();
+    $('noticeNow').textContent = live ? `지금 공지 · ${withWeekday(notice.until)}까지 보입니다.` : notice ? '기간이 지난 공지가 남아 있습니다. 새로 올리거나 내려 주세요.' : '지금 올린 공지가 없습니다.';
+    $('noticeInput').value = notice ? notice.text : '';
+    $('noticeUntil').min = today;
+    $('noticeUntil').value = live ? notice.until : addDays(today, 7);
+    $('noticeRemove').hidden = !notice;
+    $('noticeSave').textContent = live ? '공지 바꾸기' : '공지 올리기';
+  }
+
+  /* ---------- 새 학년도 학사일정이 나이스에 올라왔는지: 관리 창을 열 때 한 번, 3·4월 일정만 봅니다 ---------- */
+  let nextYearChecked = false;
+  async function checkNextYear() {
+    if (!neis || nextYearChecked) return;
+    nextYearChecked = true;
+    const ny = Number(today.slice(5, 7)) >= 3 ? YEAR + 1 : YEAR; // 3월에 시작하는 다음 학년도
+    if (events.filter(e => e.start >= `${ny}-03-01` && e.start <= `${ny}-12-31`).length >= 3) return; // 이미 넣었습니다.
+    try {
+      const n = (await neisSchedule(ny, () => {}, 2, 3)).filter(neisKeep).length;
+      if (n < 3) return;
+      $('neisNoticeText').textContent = `나이스에 ${ny}학년도 학사일정이 올라왔습니다. 아직 달력에 넣지 않았습니다.`;
+      $('neisNotice').dataset.year = String(ny);
+      $('neisNotice').hidden = false;
+    } catch {}
   }
 
   /* ---------- 여러 건 붙여넣기 ---------- */
@@ -1126,6 +1168,37 @@
     await loadTrash();
   });
   $('logMore').addEventListener('click', () => loadLog(true));
+  $('noticeForm').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const msg = $('noticeMessage'), text = $('noticeInput').value.replace(/s+/g, ' ').trim().slice(0, 80), until = $('noticeUntil').value;
+    if (!text) { msg.textContent = '공지 내용을 적어 주세요.'; return; }
+    if (!validDay(until) || until < today) { msg.textContent = '언제까지 보일지 오늘이나 그 뒤 날짜로 골라 주세요.'; return; }
+    msg.textContent = '올리는 중입니다…';
+    try {
+      await commit([{ update: { name: `${DB}/meta/notice`, fields: { text: { stringValue: text }, until: { stringValue: until } } }, updateTransforms: [SERVER_TIME('updatedAt')] },
+        logWrite('notice', text, `${withWeekday(until)}까지 공지`)]);
+      notice = { text, until }; renderNotice(); fillNoticeForm();
+      msg.textContent = `공지를 올렸습니다. ${withWeekday(until)}까지 달력 맨 위에 보입니다.`;
+      loadEvents(true);
+    } catch (err) { msg.textContent = failText(err, '공지를 올리지'); }
+  });
+  $('noticeRemove').addEventListener('click', async () => {
+    const msg = $('noticeMessage');
+    if (!notice || !confirm('지금 공지를 내릴까요?')) return;
+    msg.textContent = '내리는 중입니다…';
+    try {
+      await commit([{ delete: `${DB}/meta/notice` }, logWrite('notice', notice.text, '공지 내림')]);
+      notice = null; renderNotice(); fillNoticeForm();
+      msg.textContent = '공지를 내렸습니다.';
+      loadEvents(true);
+    } catch (err) { msg.textContent = failText(err, '공지를 내리지'); }
+  });
+  $('neisNoticeGo').addEventListener('click', () => {
+    const y = $('neisNotice').dataset.year;
+    setTab('bulk');
+    if ([...$('bulkYear').options].some(o => o.value === y)) { $('bulkYear').value = y; $('neisYear').textContent = y; renderBulk(); }
+    $('neisImport').focus();
+  });
   $('deleteEvent').addEventListener('click', async () => {
     const e = events.find(x => x.id === editingId);
     if (!e || !confirm('이 일정을 삭제할까요? 삭제한 일정은 30일 동안 휴지통에서 되살릴 수 있습니다.')) return;
@@ -1162,6 +1235,7 @@
       await saveMany(list);
       await loadEvents(true);
       $('bulkText').value = ''; renderBulk();
+      $('neisNotice').hidden = true;
       const later = list.filter(e => e.start > yearEnd).length;
       msg.textContent = `${list.length}건을 저장했습니다.${later ? ` 그중 ${YEAR + 1}년 일정 ${later}건은 1년 목록에서 ${YEAR + 1}년을 골라 확인할 수 있고, ${YEAR + 1}년 1월 1일부터 달력에 나옵니다.` : ''}`;
       if (view === 'list') renderYear(); else render();
@@ -1206,7 +1280,7 @@
     const now = kstToday();
     if (now === today) return;
     if (Number(now.slice(0, 4)) > YEAR) { if (!document.querySelector('dialog[open]')) location.reload(); return; }
-    today = now; renderDday();
+    today = now; renderDday(); renderNotice();
     if (view === 'list') renderYear(); else render();
   }
   setInterval(checkDay, 60 * 1000);

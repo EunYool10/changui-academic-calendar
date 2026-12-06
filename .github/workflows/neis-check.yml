@@ -1,0 +1,44 @@
+# 다음 학년도 학사일정이 나이스에 올라왔는지 매일 아침(한국 시간 9시쯤) 확인합니다.
+# 올라왔는데 달력에 아직 없으면 이슈를 열어 저장소 주인에게 알림 메일이 가게 합니다(학년도마다 한 번).
+name: New school year check
+
+on:
+  schedule:
+    - cron: '7 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: neis
+        name: Check NEIS
+        run: node tools/check-neis.cjs
+      - name: Open an issue
+        if: steps.neis.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.neis.outputs.title }}
+        run: |
+          if gh issue list --state all --limit 300 --json title -q '.[].title' | grep -Fxq "$TITLE"; then
+            echo "이미 알린 학년도입니다."
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/neis-issue.md"
+      # 공개 저장소의 예약 실행은 60일 동안 활동이 없으면 꺼집니다. 실행할 때마다 다시 켜 둡니다.
+      - name: Keep the schedule on
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/neis-check.yml/enable"
