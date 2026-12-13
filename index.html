@@ -21,10 +21,11 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="학사 달력">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preload" href="fonts/HakgyoansimAllimjang-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/HakgyoansimAllimjang-Bold.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=20261214-1">
-  <script src="gate.js?v=20261214-1"></script>
+  <link rel="stylesheet" href="style.css?v=20261214-2">
+  <script src="gate.js?v=20261214-2"></script>
   <script src="config.js?v=20261127-4"></script>
   <script src="holidays.js?v=20261127-1"></script>
   <script id="initialEvents" type="application/json">[
@@ -64,7 +65,7 @@
     {"start":"2026-12-30","end":"2026-12-30","title":"금요일 시간표 운영","category":"school"},
     {"start":"2026-12-31","end":"2026-12-31","title":"졸업식, 종업식","category":"school"}
   ]</script>
-  <script defer src="app.js?v=20261214-1"></script>
+  <script defer src="app.js?v=20261214-2"></script>
 </head>
 <body>
   <section id="gate" class="gate" aria-labelledby="gateTitle">
@@ -86,6 +87,7 @@
     <footer class="gate-foot"><p>일정 수정(관리자), 인쇄, 캘린더 구독은 PC에서 할 수 있습니다.</p><button id="gateTerms" class="text-button" type="button">이용 안내·개인정보</button><span>기획·제작 은율</span></footer>
   </section>
   <main class="page-shell">
+    <a id="phoneView" class="phone-view" href="./" hidden>휴대폰 화면으로 돌아가기</a>
     <p id="noticeBar" class="notice-bar" role="status" hidden><b>공지</b><span id="noticeBarText"></span></p>
     <p id="staleBar" class="notice-bar stale-bar" role="status" hidden><span id="staleText"></span><button id="staleRetry" class="text-button" type="button">다시 받기</button></p>
     <section id="hero" class="hero">
@@ -288,7 +290,7 @@
       <div class="terms-body">
         <section><h3>1. 일정 안내</h3><p>학사 일정은 학교 사정에 따라 바뀔 수 있습니다. 중요한 일정은 학교 공지와 가정통신문을 함께 확인해 주세요.</p></section>
         <section><h3>2. 방문자 정보</h3><p>일정을 보기만 하는 방문자의 개인정보는 수집하지 않고, 쿠키나 방문 기록을 따로 저장하지 않습니다. 고른 학년과 마지막으로 받은 일정 사본은 빠른 표시를 위해 그 브라우저에만 저장되며 어디로도 보내지 않습니다. 다만 사이트를 제공하는 GitHub Pages와 일정 데이터를 제공하는 Google Firebase에 접속 기록(IP 주소 등)이 남을 수 있습니다. 급식 정보는 방문자의 브라우저가 교육부 나이스 교육정보 개방 포털(open.neis.go.kr)에서 직접 받아 오므로, 그곳에도 접속 기록이 남을 수 있습니다.</p></section>
-        <section><h3>3. 휴대폰 앱</h3><p>안드로이드 휴대폰에서는 앱을 설치해서 봅니다. 앱도 로그인 없이 같은 일정과 급식을 보여 주며, 이름·연락처·위치·기기 번호를 모으지 않습니다. 고른 학년, 알림 설정, 마지막으로 받은 자료의 사본은 그 휴대폰에만 저장되고 앱을 지우면 함께 지워집니다. 알림은 켠 사람에게만 휴대폰이 직접 보냅니다. 앱은 열 때와 6시간마다 위 2번과 같은 곳에서 자료를 확인합니다.</p></section>
+        <section><h3>3. 휴대폰 앱</h3><p>안드로이드 휴대폰에서는 앱을 설치해서 봅니다. 앱도 로그인 없이 같은 일정과 급식을 보여 주며, 이름·연락처·위치·기기 번호를 모으지 않습니다. 고른 학년, 알림 설정, 마지막으로 받은 자료의 사본은 그 휴대폰에만 저장되고 앱을 지우면 함께 지워집니다. 알림은 켠 사람에게만 휴대폰이 직접 보냅니다. 앱은 열 때와 6시간마다 위 2번과 같은 곳에서 자료를 확인합니다.</p><p>iPhone에서는 설치하지 않고 이 사이트에서 앱과 같은 화면을 봅니다. iPhone 위젯은 다른 회사의 앱 Scriptable에 코드를 넣은 사람만 쓰며, 그 코드는 위 2번과 같은 곳에서 일정과 급식만 받고 사본을 그 앱 안에만 저장합니다.</p></section>
         <section><h3>4. 교직원 계정</h3><p>관리자 계정의 아이디와 비밀번호는 Google Firebase 인증에서 처리합니다. 비밀번호는 암호화되어 저장되므로 사이트 운영자도 볼 수 없습니다. 로그인 상태는 브라우저 탭을 닫으면 끝납니다.</p></section>
         <section><h3>5. 일정 데이터</h3><p>일정 이름, 날짜, 분류, 메모, 관련 링크, 한 줄 공지와 추가·수정 시각, 날짜를 바꾼 경우 바뀌기 전 날짜를 Google Cloud Firestore(서울 리전)에 저장합니다. 일정에는 학생이나 교직원의 개인정보를 적지 않습니다. 같은 일정이 한 시간마다 캘린더 구독 파일(.ics)로도 만들어져 이 사이트에 올라갑니다.</p></section>
         <section><h3>6. 휴지통과 수정 기록</h3><p>관리자가 지운 일정은 30일 동안 휴지통에 보관한 뒤 지웁니다. 일정을 추가·수정·삭제하면 관리자 아이디, 시각, 바꾼 내용이 수정 기록으로 남습니다. 휴지통과 수정 기록은 관리자만 볼 수 있고, 수정 기록은 1년 동안 보관한 뒤 지웁니다.</p></section>
