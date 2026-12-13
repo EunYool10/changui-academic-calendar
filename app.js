@@ -353,7 +353,9 @@
 
   /* ---------- 화면: 달력 ---------- */
   // 휴대폰의 좁은 칸에서는 일정명 앞의 '2학기'와 괄호 부분(학년, 시간표 안내)을 숨깁니다. 전체 이름은 날짜를 누르면 나옵니다.
-  const chipTitle = title => escapeHTML(title).replace(/^([12]학기\s+)(?=\S)/, '<span class="chip-extra">$1</span>').replace(/(\S)(\s*\([^()]*\))/g, '$1<span class="chip-extra">$2</span>');
+  // 긴 낱말은 뜻이 나뉘는 곳(학생회장|선거)에서 줄이 바뀌게 합니다.
+  const WORD_BREAK = /([가-힣]{3,})(능력시험|능력평가|진단평가|모의평가|체험학습|기념일|선거|대회|총회)/g;
+  const chipTitle = title => escapeHTML(title).replace(WORD_BREAK, '$1<wbr>$2').replace(/^([12]학기\s+)(?=\S)/, '<span class="chip-extra">$1</span>').replace(/(\S)(\s*\([^()]*\))/g, '$1<span class="chip-extra">$2</span>');
   function render() {
     $('monthNumber').textContent = pad(month + 1);
     $('monthSelect').value = String(month);
