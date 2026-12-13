@@ -670,3 +670,25 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   .dday-meal { border-top: 0; }
   :root { --chip-size: 10px; }
 }
+
+/* 안드로이드 휴대폰의 앱 설치 화면 (gate.js가 정합니다) */
+.gate { display: none; }
+[data-gate] .gate { display: block; max-width: 560px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; background: var(--paper); }
+[data-gate] body { padding: 0; background: var(--paper); }
+[data-gate] .page-shell { display: none; }
+.gate-head { display: block; padding: max(28px, env(safe-area-inset-top)) 20px 22px; }
+.gate-head p { margin: 0 0 4px; color: var(--hero-soft); font-size: 14px; }
+.gate-head h1 { font-size: 34px; font-weight: 700; }
+.gate-body { padding: 24px 20px 8px; }
+.gate-body h2 { margin: 0 0 8px; color: var(--ink); font-size: 21px; line-height: 1.4; word-break: keep-all; }
+.gate-body h3 { margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--line); color: var(--forest); font-size: 15px; }
+.gate-body p, .gate-body li { font-size: 15px; line-height: 1.65; word-break: keep-all; }
+.gate-body p { margin: 0 0 18px; color: var(--muted); }
+.gate-body ol { margin: 10px 0 16px; padding-left: 22px; }
+.gate-body li { padding: 5px 0 5px 2px; }
+.gate-body .wide { display: grid; place-items: center; width: 100%; min-height: 50px; margin: 0 0 10px; border-radius: 8px; font-size: 16px; text-decoration: none; }
+.gate-body .gate-small { margin: 0; font-size: 13.5px; }
+.gate-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 20px 20px 0; padding: 14px 0 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
+.gate-foot p { width: 100%; margin: 0 0 4px; }
+.gate-foot .text-button { min-height: 44px; padding: 0; font-size: 13px; }
+.gate-body .quiet-button { box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); }

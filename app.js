@@ -1,4 +1,5 @@
 (() => {
+  if (document.documentElement.dataset.gate) return; // 안드로이드 휴대폰: gate.js가 앱 설치 화면을 보여 줍니다.
   const cfg = window.SCHOOL_CALENDAR_CONFIG || {};
   const fb = cfg.firebase && cfg.firebase.apiKey && cfg.firebase.projectId ? cfg.firebase : null;
   const $ = id => document.getElementById(id);
@@ -1398,8 +1399,8 @@
   window.addEventListener('appinstalled', () => { installPrompt = null; $('installBtn').hidden = true; $('installHint').hidden = true; });
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !standalone) $('installBtn').hidden = false; // iOS는 설치 창이 없어 방법을 알려 줍니다.
-  // 안드로이드 앱(APK) 받기: 이미 앱으로 열었거나 iPhone·iPad이면 숨깁니다.
-  $('apkLink').hidden = isIOS || standalone || document.referrer.startsWith('android-app://');
+  // 안드로이드 앱(APK) 받기: PC에서 받아 휴대폰으로 옮길 수 있게 둡니다. 안드로이드에서는 gate.js가 설치 화면을 보여 줍니다.
+  $('apkLink').hidden = isIOS || standalone;
   $('installBtn').addEventListener('click', async () => {
     if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch {} installPrompt = null; $('installBtn').hidden = true; return; }
     $('installHint').hidden = !$('installHint').hidden;
