@@ -33,7 +33,7 @@
   --cell-h: 108px;
   --chip-size: 12px;
   --sans: "School Safety Notification", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", Arial, sans-serif;
-  --serif: "School Safety Notification", "Batang", "바탕", serif;
+  --serif: "School Safety Notification", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
   --event: "School Safety Notification", "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", sans-serif;
 }
 
@@ -205,7 +205,7 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .text-link { padding: 0; border: 0; background: none; color: var(--forest); text-decoration: underline; }
 .wide { width: 100%; margin-top: 8px; padding-top: 11px; padding-bottom: 11px; }
 .form-message { min-height: 18px; color: var(--forest); font-size: 13px; }
-.fine-print { margin-bottom: 0; color: var(--muted); text-align: center; font-size: 12px; }
+.fine-print { margin-bottom: 0; word-break: keep-all; color: var(--muted); text-align: center; font-size: 12px; }
 .dialog:has(.manage-card) { width: min(580px, calc(100% - 32px)); }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
 .form-grid label { margin: 8px 0; }
@@ -299,6 +299,8 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .year-table tr[data-date] { cursor: pointer; }
 .year-table tr[data-date]:hover td { background: var(--sub); }
 .year-table .empty-agenda { padding: 24px 12px; }
+.past-toggle { display: block; width: 100%; min-height: 44px; margin: 0 0 4px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sub); color: var(--forest); font-size: 14px; }
+.past-toggle:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
 .year-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 
 .footer-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -383,7 +385,7 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .print-pick input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--forest); }
 .print-pick b { display: block; color: var(--ink); font: 400 15px/1.4 var(--serif); }
 .print-pick label:has(input:checked) b { color: var(--forest-deep); font-weight: 700; }
-.print-pick small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.print-pick small { display: block; word-break: keep-all; margin-top: 2px; color: var(--muted); font-size: 12px; }
 .print-tip { margin: 0 0 4px; text-align: left; word-break: keep-all; }
 .print-sheet { display: none; }
 
@@ -439,6 +441,11 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 .neis-notice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: -8px 0 16px; padding: 10px 12px; border: 1px solid #e3d9bd; border-radius: 6px; background: var(--gold-wash); color: var(--ink); font-size: 13px; line-height: 1.5; word-break: keep-all; }
 .neis-notice[hidden] { display: none; }
 
+/* Shown only when the newest events could not be fetched. */
+.stale-bar { align-items: center; justify-content: space-between; gap: 12px; padding-top: 4px; padding-bottom: 4px; border-bottom-color: var(--line); background: var(--green-wash); font-size: 14px; }
+.stale-bar .text-button { flex: none; min-height: 44px; font-size: 14px; }
+.phone-tools { display: none; }
+
 /* Laptops: a little less padding so the grid keeps roomy cells. */
 @media (max-width: 1200px) {
   body { padding: 16px; }
@@ -456,20 +463,40 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
 
 /* Phones: full-bleed page; event titles wrap inside the narrow cells instead of being cut off. */
 @media (max-width: 720px) {
-  :root { --gutter: 16px; --cell-h: 66px; --chip-size: 10px; }
+  :root { --gutter: 16px; --cell-h: 62px; --chip-size: 11px; }
   body { padding: 0; background: var(--paper); }
   .page-shell { width: 100%; min-height: 100vh; min-height: 100dvh; border: 0; border-radius: 0; }
-  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "actions" "panel"; }
-  .dday { width: 100%; margin-top: 16px; }
-  #calendar { padding: 20px var(--gutter) 18px; }
-  .calendar-head { margin-bottom: 12px; }
-  .weekdays { font-size: 11px; }
-  .weekdays span { padding: 6px 0; }
-  .day { gap: 3px; padding: 4px 3px 5px; }
+  /* 달력이 첫 화면에 들어오도록 머리글은 제목 한 줄과 다음 일정만 남깁니다. */
+  .hero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "actions" "panel"; padding: 14px var(--gutter); }
+  .hero-copy { display: flex; flex-direction: row-reverse; align-items: baseline; justify-content: space-between; gap: 12px; }
+  .hero .eyebrow { margin: 0; white-space: nowrap; }
+  .hero h1 { font-size: 24px; }
+  .intro, .hero-meta { display: none; }
+  .staff-actions { margin-top: 10px; }
+  .dday { width: 100%; margin-top: 10px; padding: 10px 14px 2px; }
+  .dday-label { margin-bottom: 0; }
+  .dday-main { padding: 6px 0 8px; }
+  .dday-count { font-size: 28px; }
+  .dday-main:last-child { border-bottom: 0; }
+  #calendar { padding: 14px var(--gutter) 18px; }
+  .calendar-head { flex-wrap: nowrap; align-items: center; margin-bottom: 10px; }
+  .calendar-head .eyebrow { display: none; }
+  .calendar-head h2 { font-size: 30px; white-space: nowrap; }
+  .phone-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 14px var(--gutter); border-top: 1px solid var(--line); background: var(--sub); }
+  #agenda { padding: 18px var(--gutter) 22px; }
+  .agenda-title { margin-bottom: 10px; }
+  .agenda-title .eyebrow, .agenda-title h3 { display: none; }
+  .agenda-sub { align-items: center; margin: 0; }
+  .agenda-sub .agenda-date { color: var(--forest-deep); font-size: 20px; }
+  .meal-box { margin-top: 16px; }
+  .weekdays span { padding: 5px 0; }
+  .day { gap: 3px; padding: 4px 2px 5px; }
   .day-num { padding-left: 2px; font-size: 12px; line-height: 16px; }
   .day-events { gap: 2px; }
-  .event-chip { padding: 2px 2px 2px 3px; border-left-width: 2px; border-radius: 1px; line-height: 1.25; letter-spacing: -.04em; }
-  .legend { gap: 6px 14px; font-size: 11px; }
+  .event-chip { display: -webkit-box; overflow: hidden; padding: 1px 0 1px 2px; border-left-width: 2px; border-radius: 1px; line-height: 1.25; letter-spacing: -.05em; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  .event-chip.public { padding-left: 1px; border-left: 0; }
+  .chip-extra { display: none; }
+  .legend { gap: 6px 14px; }
   .legend-note { flex-basis: 100%; margin-left: 0; }
   /* iOS zooms into inputs smaller than 16px. */
   .dialog-card input:not([type=checkbox]):not([type=radio]), .form-grid input, .form-grid select, .month-select { font-size: 16px; }
@@ -487,8 +514,14 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   .seg-label { display: none; }
   .seg-group .seg, .view-tools .seg { flex: 1; }
   .seg button { flex: 1; padding: 0 6px; }
-  .today-button { margin-left: 0; padding: 0 10px; }
-  .year-view { padding: 20px var(--gutter) 22px; }
+  .today-button { margin-left: 0; padding: 0 10px; white-space: nowrap; }
+  .print-pick { display: flex; flex-direction: column; }
+  .print-pick label:has([value="image"]) { order: -1; }
+  .year-view { padding: 14px var(--gutter) 22px; }
+  .year-head { gap: 10px; margin-bottom: 10px; }
+  .year-head .eyebrow { display: none; }
+  .year-head h2 { font-size: 22px; }
+  .year-sub { margin-top: 2px; }
   .year-table thead { display: none; }
   .year-table tbody tr:not(.month-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
   .year-table tbody tr:not(.month-row) td { width: auto; padding: 0; border: 0; }
@@ -503,15 +536,37 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   .tab-more { display: none; }
   .form-grid.notice-grid { grid-template-columns: 1fr; }
   .notice-bar { padding: 10px var(--gutter); font-size: 14px; }
+  .stale-bar { padding: 4px var(--gutter); font-size: 13px; }
   .manage-tabs button { flex: 1 1 auto; padding: 9px 8px; }
   .ics-buttons { grid-template-columns: 1fr; }
   #subUrl { font-size: 16px; }
 }
-@media (max-width: 380px) {
-  .today-button { padding: 0 8px; font-size: 12px; }
-  /* 아주 좁은 폰: 보기 전환은 한 줄을 다 쓰고, 캘린더·인쇄 버튼은 아래 줄에 나눠 놓습니다. */
-  .view-tools .seg { flex-basis: 100%; }
-  .view-tools .tool-button { flex: 1; }
+
+/* Fingers: every control is at least 44px tall (48px where there is room). */
+@media (max-width: 720px), (pointer: coarse) {
+  .seg button, .tool-button, .view-bar .tool-button, .today-button, .month-select, .year-search input { min-height: 44px; }
+  .arrow { width: 44px; height: 44px; }
+  .dday-list button { align-items: center; min-height: 44px; padding: 0; }
+  .text-button { min-height: 44px; padding: 0 4px; font-size: 14px; }
+  .agenda-sub .text-button { margin: -8px -4px -8px 0; }
+  .agenda-link, .yt-link { min-height: 44px; align-items: center; }
+  .recent-only { min-height: 44px; }
+  .quiet-button, .solid-button, .delete-button { min-height: 44px; }
+  .meal-source, .meal-list small { font-size: 12px; }
+  .meal-source { padding-top: 0; }
+  .allergy summary { align-items: center; min-height: 44px; }
+  .footer-main button, .footer-main a { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; }
+  .credit { display: inline-flex; align-items: center; min-height: 44px; }
+  .close { top: 6px; right: 8px; width: 44px; height: 44px; }
+  .terms-dialog .close { top: 8px; right: 8px; }
+  .dialog-card input:not([type=checkbox]):not([type=radio]), .form-grid input, .form-grid select { height: 46px; }
+  .sub-url #subUrl { height: 44px; }
+  .checkline, .grade-pick label { min-height: 44px; }
+  .checkline input, .print-pick input, .grade-pick input, .recent-only input { width: 20px; height: 20px; }
+  .print-pick input { margin-top: 1px; }
+  .text-link { min-height: 44px; margin: -12px 0; }
+  .wide, .ics-buttons a { min-height: 48px; }
+  .manage-tabs button, .manage-row { min-height: 44px; }
 }
 
 /* Print: the year list on its own, or the current month without the page chrome. */
@@ -567,12 +622,14 @@ a.credit { color: inherit; text-decoration: none; cursor: pointer; }
   .yt-link { display: none !important; }
 }
 @media (max-width: 380px) {
-  :root { --gutter: 12px; --cell-h: 62px; }
-  .arrow { width: 34px; height: 34px; }
-  .month-select { min-width: 76px; height: 34px; }
-  .calendar-head h2 { font-size: 32px; }
+  :root { --gutter: 12px; }
+  .month-select { min-width: 76px; }
 }
 /* Fold cover screens and other very narrow phones. */
 @media (max-width: 340px) {
-  .day { padding: 4px 2px 5px; }
+  .month-controls { gap: 4px; }
+  .dday-list li + li { display: none; }
+  :root { --chip-size: 10px; }
+  .month-select { padding: 0 22px 0 8px; min-width: 64px; }
+  .today-button { padding: 0 6px; }
 }
