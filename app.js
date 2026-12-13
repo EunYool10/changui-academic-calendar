@@ -1267,6 +1267,8 @@
   window.addEventListener('appinstalled', () => { installPrompt = null; $('installBtn').hidden = true; $('installHint').hidden = true; });
   const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (isIOS && !standalone) $('installBtn').hidden = false; // iOS는 설치 창이 없어 방법을 알려 줍니다.
+  // 안드로이드 앱(APK) 받기: 이미 앱으로 열었거나 iPhone·iPad이면 숨깁니다.
+  $('apkLink').hidden = isIOS || standalone || document.referrer.startsWith('android-app://');
   $('installBtn').addEventListener('click', async () => {
     if (installPrompt) { installPrompt.prompt(); try { await installPrompt.userChoice; } catch {} installPrompt = null; $('installBtn').hidden = true; return; }
     $('installHint').hidden = !$('installHint').hidden;
