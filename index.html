@@ -21,7 +21,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="학사 달력">
-  <link rel="stylesheet" href="style.css?v=20261213-1">
+  <link rel="preload" href="fonts/HakgyoansimAllimjang-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/HakgyoansimAllimjang-Bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=20261213-2">
   <script src="config.js?v=20261127-4"></script>
   <script src="holidays.js?v=20261127-1"></script>
   <script id="initialEvents" type="application/json">[
@@ -61,19 +63,20 @@
     {"start":"2026-12-30","end":"2026-12-30","title":"금요일 시간표 운영","category":"school"},
     {"start":"2026-12-31","end":"2026-12-31","title":"졸업식, 종업식","category":"school"}
   ]</script>
-  <script defer src="app.js?v=20261213-1"></script>
+  <script defer src="app.js?v=20261213-2"></script>
 </head>
 <body>
   <main class="page-shell">
     <p id="noticeBar" class="notice-bar" role="status" hidden><b>공지</b><span id="noticeBarText"></span></p>
+    <p id="staleBar" class="notice-bar stale-bar" role="status" hidden><span id="staleText"></span><button id="staleRetry" class="text-button" type="button">다시 받기</button></p>
     <section id="hero" class="hero">
       <div class="hero-copy"><p class="eyebrow">창의경영고등학교 <span id="heroYear">2026</span></p><h1>학사 일정</h1><p class="intro">달을 넘겨 날짜별 일정을 확인하세요.</p><div class="hero-meta"><span>1월 — 12월</span><span class="meta-divider">/</span><span id="eventCount">35개 일정</span></div></div>
       <aside class="dday" id="dday" aria-label="다가오는 일정"></aside>
-      <div class="staff-actions"><button id="loginBtn" class="quiet-button" type="button">관리자 로그인</button><button id="adminBtn" class="solid-button" type="button" hidden>일정 관리</button><button id="logoutBtn" class="quiet-button" type="button" hidden>로그아웃</button></div>
+      <div class="staff-actions" id="staffActions"><button id="loginBtn" class="quiet-button" type="button">관리자 로그인</button><button id="adminBtn" class="solid-button" type="button" hidden>일정 관리</button><button id="logoutBtn" class="quiet-button" type="button" hidden>로그아웃</button></div>
     </section>
     <div class="view-bar">
       <div class="seg-group"><span class="seg-label" id="gradeLabel">학년</span><div class="seg" id="gradeFilter" role="group" aria-labelledby="gradeLabel"><button type="button" data-grade="" aria-pressed="true">전체</button><button type="button" data-grade="1" aria-pressed="false">1학년</button><button type="button" data-grade="2" aria-pressed="false">2학년</button><button type="button" data-grade="3" aria-pressed="false">3학년</button></div></div>
-      <div class="view-tools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-view="calendar" aria-pressed="true">달력</button><button type="button" data-view="list" aria-pressed="false">1년 목록</button></div><button id="icsBtn" class="tool-button" type="button">내 캘린더에 추가</button><button id="printBtn" class="tool-button" type="button">인쇄·이미지</button></div>
+      <div class="view-tools" id="viewTools"><div class="seg" role="group" aria-label="보기 방식"><button type="button" data-view="calendar" aria-pressed="true">달력</button><button type="button" data-view="list" aria-pressed="false">1년 목록</button></div><button id="icsBtn" class="tool-button" type="button">내 캘린더에 추가</button><button id="printBtn" class="tool-button" type="button">인쇄·이미지</button></div>
     </div>
     <div class="calendar-layout" id="calendarView">
     <section id="agenda" class="agenda-section" aria-labelledby="agendaHeading"><div class="agenda-title"><div><p class="eyebrow">선택한 날짜</p><h3 id="agendaHeading">1월 일정</h3></div><div class="agenda-sub"><span id="agendaDate" class="agenda-date">월을 선택해 주세요</span><button id="shareDay" class="text-button" type="button">링크 복사</button></div></div><div id="agendaList" class="agenda-list" aria-live="polite"></div><section id="mealBox" class="meal-box" aria-labelledby="mealHeading"><div class="meal-head"><h4 id="mealHeading">오늘의 급식</h4><span id="mealKcal" class="meal-kcal"></span></div><div id="mealBody" class="meal-body" aria-live="polite"></div><div class="meal-source"><details class="allergy"><summary>메뉴 옆 숫자는 알레르기 유발 식품 번호입니다.<span class="show">번호 보기</span><span class="hide">접기</span></summary><ol class="allergy-list"><li><b>1</b>난류</li><li><b>2</b>우유</li><li><b>3</b>메밀</li><li><b>4</b>땅콩</li><li><b>5</b>대두</li><li><b>6</b>밀</li><li><b>7</b>고등어</li><li><b>8</b>게</li><li><b>9</b>새우</li><li><b>10</b>돼지고기</li><li><b>11</b>복숭아</li><li><b>12</b>토마토</li><li><b>13</b>아황산류</li><li><b>14</b>호두</li><li><b>15</b>닭고기</li><li><b>16</b>쇠고기</li><li><b>17</b>오징어</li><li><b>18</b>조개류</li><li><b>19</b>잣</li></ol><p class="allergy-note">조개류에는 굴·전복·홍합이 들어갑니다.</p></details><p>자료: 나이스 교육정보 개방 포털</p></div></section></section>
@@ -89,16 +92,18 @@
         <div><p class="eyebrow">창의경영고등학교</p><h2 id="yearHeading">학사 일정</h2><p class="year-sub" id="yearSub"></p></div>
         <div class="year-tools"><label class="year-search"><span class="sr-only">일정 검색</span><input type="search" id="yearSearch" placeholder="일정 검색 (예: 시험, 방학)" autocomplete="off" enterkeyhint="search"></label><label class="recent-only" id="recentWrap" hidden><input type="checkbox" id="recentOnly"> 최근 바뀐 일정만 <span id="recentCount"></span></label><label class="month-select-wrap" id="yearSelectWrap" hidden><span class="sr-only">연도 선택</span><select id="yearSelect" class="month-select"></select></label></div>
       </div>
+      <button id="pastToggle" class="past-toggle" type="button" aria-expanded="false" hidden></button>
       <table class="year-table">
         <thead><tr><th scope="col" class="yt-date">날짜</th><th scope="col" class="yt-title">일정</th><th scope="col" class="yt-cat">분류</th></tr></thead>
         <tbody id="yearBody"></tbody>
       </table>
       <p class="year-note">일정을 누르면 달력에서 그 날짜를 엽니다.</p>
     </section>
+    <div class="phone-tools" id="phoneTools"></div>
     <footer class="site-footer">
       <div class="footer-main">
         <div class="footer-id"><b>창의경영고등학교 학사 달력</b><span class="footer-meta"><span id="footerYear">2026학년도</span><span id="footerUpdated" hidden></span></span></div>
-        <div class="footer-buttons"><button id="installBtn" type="button" hidden>홈 화면에 추가</button><a id="apkLink" href="https://eunyool10.github.io/DevelopmentSpecification/apk/changuicalendar.apk" download hidden>안드로이드 앱 받기</a><button id="termsBtn" type="button">이용 안내·개인정보</button></div>
+        <div class="footer-buttons" id="footerButtons"><button id="installBtn" type="button" hidden>홈 화면에 추가</button><a id="apkLink" href="https://eunyool10.github.io/DevelopmentSpecification/apk/changuicalendar.apk" download hidden>안드로이드 앱 받기</a><button id="termsBtn" type="button">이용 안내·개인정보</button></div>
       </div>
       <p id="installHint" class="install-hint" hidden>iPhone·iPad: Safari 아래쪽의 공유 버튼을 누른 뒤 ‘홈 화면에 추가’를 고르세요.</p>
       <div class="footer-sub"><span>일정은 학교 사정에 따라 바뀔 수 있습니다. 학교 공지와 함께 확인해 주세요.</span><a id="creditLink" class="credit" href="https://eunyool10.github.io/link-collection/" target="_blank" rel="noopener" data-leave="credit">기획·제작 <b class="credit-link">은율</b></a></div>
