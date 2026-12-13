@@ -165,8 +165,9 @@ button.day:hover { background: var(--sub); }
 .footer-id b { margin-right: 12px; color: var(--ink); font-size: 14px; font-weight: 700; }
 .footer-meta { white-space: nowrap; }
 .footer-meta span + span::before { margin: 0 8px; color: var(--line-strong); content: "|"; }
-.footer-main button { padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; }
-.footer-main button:hover { border-color: var(--forest); color: var(--forest); }
+.footer-main button, .footer-main a { padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--paper); color: var(--ink); font-size: 12px; }
+.footer-main a { text-decoration: none; }
+.footer-main button:hover, .footer-main a:hover { border-color: var(--forest); color: var(--forest); }
 .footer-sub { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .footer-sub span { word-break: keep-all; }
 .credit { white-space: nowrap; }
