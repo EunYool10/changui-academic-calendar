@@ -29,7 +29,8 @@
   let lastTap = { day: '', at: 0 }; // 같은 날짜를 짧은 간격으로 두 번 누르면 편집 (마우스 더블 클릭·휴대폰 두 번 탭 공통)
   const DOUBLE_TAP_MS = 450;
   const isAdmin = () => !!session && session.role === 'admin';
-  const phone = matchMedia('(max-width: 720px)'), oneColumn = matchMedia('(max-width: 1023px)'); // style.css의 나눔 기준과 같습니다.
+  const phone = matchMedia('(max-width: 720px)'), oneColumn = matchMedia('(max-width: 1023px)'), // style.css의 나눔 기준과 같습니다.
+    lying = matchMedia('(max-height: 480px) and (min-width: 721px) and (pointer: coarse)'); // 가로로 눕힌 휴대폰
   let showPast = false; // 휴대폰의 1년 목록은 지난 일정을 접어 둡니다.
 
   const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -365,6 +366,7 @@
     $('nextMonth').disabled = month === 11;
     $('todayBtn').disabled = selected === today && today.startsWith(`${YEAR}-`);
     $('hero').dataset.month = String(month + 1);
+    tintBar();
     const grid = $('calendarGrid'), shown = shownEvents();
     grid.innerHTML = '';
     const first = new Date(YEAR, month, 1), days = new Date(YEAR, month + 1, 0).getDate();
@@ -398,6 +400,9 @@
     renderAgenda();
     syncHash();
   }
+  // 휴대폰 맨 위 상태 표시줄을 머리글 색과 맞춥니다.
+  const barColor = document.querySelector('meta[name="theme-color"]'), barDefault = barColor.content;
+  const tintBar = () => { barColor.content = phone.matches ? getComputedStyle($('hero')).getPropertyValue('--hero').trim() : barDefault; };
   // 한 줄 배치(휴대폰·태블릿)에서는 일정이 달력 아래에 있으므로, 누른 날짜가 보이는 만큼만 내려서 그날 일정과 급식을 함께 보여 줍니다.
   let revealTimer = 0;
   function revealDay() {
@@ -415,8 +420,9 @@
     $('agendaHeading').textContent = `${dt.getMonth() + 1}월 일정`;
     $('agendaDate').textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 · ${WEEKDAYS[dt.getDay()]}요일`;
     const found = shownEvents().filter(e => isWithin(e, selected));
-    $('agendaList').innerHTML = found.length ? found.map(e => `<article class="agenda-item${e.isPublic ? ' public' : ''}"><span class="agenda-marker ${e.isPublic ? 'public' : e.category}"></span><div><span class="agenda-range">${e.start === e.end ? shortDate(e.start) : `${shortDate(e.start)} — ${shortDate(e.end)}`}</span><h4>${escapeHTML(e.title)}</h4>${markLine(e)}${e.note ? `<p class="agenda-note">${escapeHTML(e.note)}</p>` : ''}${linkTag(e, 'agenda-link', '관련 링크 열기')}</div><span class="category-label">${categoryName(e)}</span></article>`).join('')
+    $('agendaList').innerHTML = found.length ? found.map(e => `<article class="agenda-item${e.isPublic ? ' public' : ''}${e.start === e.end ? ' one-day' : ''}"><span class="agenda-marker ${e.isPublic ? 'public' : e.category}"></span><div><span class="agenda-range">${e.start === e.end ? shortDate(e.start) : `${shortDate(e.start)} — ${shortDate(e.end)}`}</span><h4>${escapeHTML(e.title)}</h4>${markLine(e)}${e.note ? `<p class="agenda-note">${escapeHTML(e.note)}</p>` : ''}${linkTag(e, 'agenda-link', '관련 링크 열기')}</div><span class="category-label">${categoryName(e)}</span></article>`).join('')
       : '<div class="empty-agenda">등록된 일정이 없는 날입니다.</div>';
+    $('prevDay').disabled = selected === yearStart; $('nextDay').disabled = selected === yearEnd;
     renderMeal();
   }
 
@@ -434,7 +440,7 @@
   }
 
   /* ---------- 급식: 고른 날짜 하루치를 받아 일정 아래에 보여 줍니다 ---------- */
-  const mealCache = new Map();
+  const mealCache = new Map(), mealWait = new Map();
   let mealDay = '', mealTimer = 0;
   const unescapeHTML = x => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
   const DISH_RE = /^(.*?)\s*\(([\d.\s]+)\)\s*$/; // "어묵우동국 (1.5.6.7.18)" → 이름 + 알레르기 번호
@@ -447,6 +453,23 @@
     body.innerHTML = rows.map(r => `${rows.length > 1 ? `<p class="meal-kind">${escapeHTML(r.MMEAL_SC_NM || '')}<span>${escapeHTML((r.CAL_INFO || '').replace(/\s*kcal/i, ' kcal'))}</span></p>` : ''}`
       + `<ul class="meal-list">${dishList(r.DDISH_NM).map(d => `<li>${escapeHTML(d.name)}${d.allergy ? ` <small>${escapeHTML(d.allergy)}</small>` : ''}</li>`).join('')}</ul>`).join('');
   }
+  function loadMeal(day) { // 같은 날짜를 동시에 두 번 받지 않습니다.
+    if (mealCache.has(day)) return Promise.resolve(mealCache.get(day));
+    if (!mealWait.has(day)) mealWait.set(day, neisGet('mealServiceDietInfo', { MLSV_YMD: day.replace(/-/g, '') })
+      .then(r => { mealCache.set(day, r.rows); return r.rows; }).finally(() => mealWait.delete(day)));
+    return mealWait.get(day);
+  }
+  const noMealDay = day => [0, 6].includes(new Date(`${day}T00:00:00`).getDay()) || publicHolidays.some(h => isWithin(h, day));
+  // 휴대폰: 첫 화면의 다음 일정 아래에 오늘 급식을 한 줄로 보여 줍니다. 급식이 없는 날에는 나오지 않습니다.
+  async function fillTodayMeal() {
+    const row = $('todayMeal'), day = today;
+    if (!row || !phone.matches || !neis || noMealDay(day)) return;
+    let rows; try { rows = await loadMeal(day); } catch { return; }
+    const lunch = rows.find(r => /중식/.test(r.MMEAL_SC_NM || '')) || rows[0];
+    if (!lunch || day !== today || !row.isConnected) return;
+    row.querySelector('.dday-title').textContent = dishList(lunch.DDISH_NM).map(d => d.name.replace(/\*+$/, '')).join(', ');
+    row.hidden = false;
+  }
   function renderMeal() {
     if (!neis) { $('mealBox').hidden = true; return; }
     const day = selected, dt = new Date(`${day}T00:00:00`);
@@ -454,12 +477,12 @@
     if (day === mealDay) return;
     mealDay = day; clearTimeout(mealTimer); $('mealKcal').textContent = '';
     const body = $('mealBody');
-    if (dt.getDay() === 0 || dt.getDay() === 6 || publicHolidays.some(h => isWithin(h, day))) { body.innerHTML = '<p class="meal-empty">급식이 없는 날입니다.</p>'; return; }
+    if (noMealDay(day)) { body.innerHTML = '<p class="meal-empty">급식이 없는 날입니다.</p>'; return; }
     if (mealCache.has(day)) { showMeal(mealCache.get(day)); return; }
     body.innerHTML = '<p class="meal-empty">급식을 불러오는 중…</p>';
     // 화살표 키로 날짜를 빠르게 넘길 때는 멈춘 날짜만 받습니다.
-    mealTimer = setTimeout(() => neisGet('mealServiceDietInfo', { MLSV_YMD: day.replace(/-/g, '') })
-      .then(r => { mealCache.set(day, r.rows); if (mealDay === day) showMeal(r.rows); })
+    mealTimer = setTimeout(() => loadMeal(day)
+      .then(rows => { if (mealDay === day) showMeal(rows); })
       .catch(() => {
         if (mealDay !== day) return;
         mealDay = '';
@@ -512,12 +535,14 @@
     let upcoming = pick(events.filter(forGrade));
     if (!upcoming.length) upcoming = pick(publicHolidays);
     const box = $('dday');
-    if (!upcoming.length) { box.innerHTML = '<p class="dday-label"><span>다음 일정</span></p><p class="dday-empty">남은 일정이 없습니다.<br>새 일정이 등록되면 여기에 표시됩니다.</p>'; return; }
+    const mealRow = '<button type="button" id="todayMeal" class="dday-meal" hidden><span class="dday-date">오늘 급식</span><span class="dday-title"></span><span class="dday-n">보기</span></button>';
+    if (!upcoming.length) { box.innerHTML = `<p class="dday-label"><span>다음 일정</span></p><p class="dday-empty">남은 일정이 없습니다.<br>새 일정이 등록되면 여기에 표시됩니다.</p>${mealRow}`; fillTodayMeal(); return; }
     const [next, ...rest] = upcoming, cat = next.isPublic ? 'public' : next.category;
     const jump = e => (e.start < today ? today : e.start);
     box.innerHTML = `<p class="dday-label"><span>다음 일정</span><span class="dday-cat ${cat}">${categoryName(next)}</span></p>`
       + `<button type="button" class="dday-main" data-date="${jump(next)}"><strong class="dday-count ${cat}">${ddayText(next)}</strong><span class="dday-info"><b>${markTag(next, true)}${escapeHTML(next.title)}</b><span>${rangeText(next)}</span></span></button>`
-      + (rest.length ? `<ol class="dday-list">${rest.map(e => `<li><button type="button" data-date="${jump(e)}"><span class="dday-date">${withWeekday(e.start)}</span><span class="dday-title">${markTag(e, true)}${escapeHTML(e.title)}</span><span class="dday-n">${ddayText(e)}</span></button></li>`).join('')}</ol>` : '');
+      + (rest.length ? `<ol class="dday-list">${rest.map(e => `<li><button type="button" data-date="${jump(e)}"><span class="dday-date">${withWeekday(e.start)}</span><span class="dday-title">${markTag(e, true)}${escapeHTML(e.title)}</span><span class="dday-n">${ddayText(e)}</span></button></li>`).join('')}</ol>` : '') + mealRow;
+    fillTodayMeal();
   }
   function setMonth(next) { month = Math.max(0, Math.min(11, next)); selected = `${YEAR}-${pad(month + 1)}-01`; render(); focusSelected(); }
   function goTo(day, scroll) {
@@ -529,6 +554,17 @@
     if (oneColumn.matches) revealDay();
     else if ($('calendarGrid').getBoundingClientRect().top > innerHeight * .6) $('calendar').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  // 휴대폰·태블릿: 일정과 급식을 보면서 하루씩 넘깁니다. 달이 바뀌어 달력 높이가 달라져도 보던 자리는 그대로 둡니다.
+  function stepDay(n) {
+    const t = new Date(`${selected}T00:00:00`); t.setDate(t.getDate() + n);
+    if (t.getFullYear() !== YEAR) return;
+    const before = $('agenda').getBoundingClientRect().top;
+    selected = dateISO(t); month = t.getMonth(); render();
+    window.scrollBy({ top: $('agenda').getBoundingClientRect().top - before, behavior: 'instant' });
+    ['agendaList', 'mealBox'].forEach(id => slide($(id), n));
+  }
+  const slide = (el, dir) => { if (!calm.matches) el.animate([{ transform: `translateX(${dir * 28}px)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' }); };
 
   /* ---------- 화면: 1년 목록 ---------- */
   function listYears() {
@@ -593,8 +629,31 @@
   function syncHash() {
     if (!booted) return;
     const h = view === 'list' ? '#list' : `#${selected}`;
-    if (location.hash !== h) history.replaceState(null, '', h);
+    if (location.hash !== h) history.replaceState(history.state, '', h);
   }
+  /* ---------- 뒤로 가기: 달력 → 1년 목록 → 일정 순서로 온 길을 되돌아갑니다 ---------- */
+  // 각 화면의 history.state에 이전 화면(prev)과 보던 위치(y)를 적어 둡니다.
+  const pastView = () => (history.state || {}).prev || '';
+  function pushView(v, day) {
+    history.replaceState({ ...history.state, y: Math.round(window.scrollY), day: selected }, '');
+    history.pushState({ prev: view }, '', v === 'list' ? '#list' : `#${day}`);
+  }
+  function switchView(v) { // 달력·1년 목록 버튼: 방금 있던 화면이면 되돌아가서 기록이 쌓이지 않게 합니다.
+    if (v === view) return;
+    if (pastView() === v) { history.back(); return; }
+    pushView(v, selected); setView(v);
+  }
+  function openDay(day) {
+    if (view !== 'calendar') pushView('calendar', day);
+    goTo(day, true);
+  }
+  window.addEventListener('popstate', ev => {
+    if (!ev.state) return; // 주소창에서 날짜를 바꾼 경우는 hashchange가 맡습니다.
+    const h = readHash() || { view: 'calendar', day: ev.state.day || selected };
+    if (h.day) { selected = h.day; month = Number(h.day.slice(5, 7)) - 1; }
+    setView(h.view);
+    window.scrollTo({ top: ev.state.y || 0, behavior: 'instant' });
+  });
   async function copyText(text) {
     try { await navigator.clipboard.writeText(text); return true; } catch {}
     const t = document.createElement('textarea'); t.value = text; t.setAttribute('readonly', ''); t.style.position = 'fixed'; t.style.opacity = '0';
@@ -1065,34 +1124,42 @@
   /* ---------- 이벤트 연결 ---------- */
   applyYear();
   applyHash(readHash());
+  const canShare = !!navigator.share && matchMedia('(pointer: coarse)').matches;
+  if (canShare) $('shareDay').textContent = '공유';
   ['shareDay', 'printBtn', 'subCopy'].forEach(id => { $(id).dataset.label = $(id).textContent; });
   $('prevMonth').addEventListener('click', () => setMonth(month - 1));
   $('nextMonth').addEventListener('click', () => setMonth(month + 1));
+  $('prevDay').addEventListener('click', () => stepDay(-1));
+  $('nextDay').addEventListener('click', () => stepDay(1));
   $('todayBtn').addEventListener('click', () => goTo(today, false));
   $('monthSelect').addEventListener('change', ev => setMonth(Number(ev.target.value)));
-  // 휴대폰: 달력을 옆으로 밀면 이전 달·다음 달로 넘깁니다. 위아래로 움직인 손짓과 두 손가락 확대는 건드리지 않습니다.
-  let swipe = null;
-  $('calendar').addEventListener('touchstart', ev => {
-    swipe = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, at: Date.now() } : null;
-  }, { passive: true });
-  $('calendar').addEventListener('touchcancel', () => { swipe = null; });
-  $('calendar').addEventListener('touchend', ev => {
-    const from = swipe; swipe = null;
-    if (!from || ev.touches.length) return;
-    const dx = ev.changedTouches[0].clientX - from.x, dy = ev.changedTouches[0].clientY - from.y;
-    if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.8 || Date.now() - from.at > 700) return;
-    const next = month + (dx < 0 ? 1 : -1);
-    if (next < 0 || next > 11) return;
-    setMonth(next);
-    if (!calm.matches) $('calendarGrid').animate([{ transform: `translateX(${dx < 0 ? 28 : -28}px)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
-  }, { passive: true });
+  // 옆으로 밀기: 달력에서는 달을, 일정·급식에서는 날짜를 넘깁니다. 위아래로 움직인 손짓과 두 손가락 확대는 건드리지 않습니다.
+  function onSwipe(el, go) {
+    let from = null;
+    el.addEventListener('touchstart', ev => {
+      from = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, at: Date.now() } : null;
+    }, { passive: true });
+    el.addEventListener('touchcancel', () => { from = null; });
+    el.addEventListener('touchend', ev => {
+      const a = from; from = null;
+      if (!a || ev.touches.length) return;
+      const dx = ev.changedTouches[0].clientX - a.x, dy = ev.changedTouches[0].clientY - a.y;
+      if (Math.abs(dx) >= 48 && Math.abs(dx) >= Math.abs(dy) * 1.8 && Date.now() - a.at <= 700) go(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
+  onSwipe($('calendar'), dir => {
+    if (month + dir < 0 || month + dir > 11) return;
+    setMonth(month + dir); slide($('calendarGrid'), dir);
+  });
+  onSwipe($('agenda'), dir => { if (oneColumn.matches) stepDay(dir); });
   // 휴대폰에서는 달력이 먼저 보이도록 자주 쓰지 않는 버튼을 아래로 내립니다(관리자 로그인 → 바닥글, 캘린더 추가·인쇄 → 달력 아래).
   function placeButtons() {
-    if (phone.matches) { $('footerButtons').append($('loginBtn')); $('phoneTools').append($('icsBtn'), $('printBtn')); }
-    else { $('staffActions').prepend($('loginBtn')); $('viewTools').append($('icsBtn'), $('printBtn')); }
+    if (phone.matches || lying.matches) $('footerButtons').append($('loginBtn')); else $('staffActions').prepend($('loginBtn'));
+    (phone.matches ? $('phoneTools') : $('viewTools')).append($('icsBtn'), $('printBtn'));
   }
   placeButtons();
-  phone.addEventListener('change', () => { placeButtons(); showNote(); if (view === 'list') renderYear(); });
+  lying.addEventListener('change', placeButtons);
+  phone.addEventListener('change', () => { placeButtons(); showNote(); tintBar(); fillTodayMeal(); if (view === 'list') renderYear(); });
   // 연결이 돌아오면 일정을 다시 받습니다.
   async function reloadEvents() { await loadEvents(true); if (view === 'list') renderYear(); else render(); }
   window.addEventListener('online', () => { if (!$('staleBar').hidden) reloadEvents(); });
@@ -1116,13 +1183,13 @@
     markGrade(); renderDday();
     if (view === 'list') renderYear(); else render();
   });
-  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
   $('yearSelect').addEventListener('change', ev => { listYear = Number(ev.target.value); renderYear(); });
   $('yearSearch').addEventListener('input', () => renderYear());
   $('recentOnly').addEventListener('change', () => renderYear());
   $('pastToggle').addEventListener('click', () => { showPast = !showPast; renderYear(); });
   $('mealBody').addEventListener('click', ev => { if (ev.target.closest('[data-meal-retry]')) renderMeal(); });
-  $('yearBody').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-date]'); if (tr && !ev.target.closest('a')) goTo(tr.dataset.date, true); });
+  $('yearBody').addEventListener('click', ev => { const tr = ev.target.closest('tr[data-date]'); if (tr && !ev.target.closest('a')) openDay(tr.dataset.date); });
   $('printBtn').addEventListener('click', openPrint);
   $('printForm').addEventListener('change', syncPrintGo);
   $('printForm').addEventListener('submit', ev => {
@@ -1141,13 +1208,13 @@
   $('shareDay').addEventListener('click', async () => {
     const btn = $('shareDay'), url = `${location.origin}${location.pathname}#${selected}`;
     const dt = new Date(`${selected}T00:00:00`), title = `${dt.getMonth() + 1}월 ${dt.getDate()}일 학사 일정 · 창의경영고`;
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    if (canShare) {
       try { await navigator.share({ title, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     flash(btn, (await copyText(url)) ? '복사했습니다' : '복사하지 못했습니다');
   });
   window.addEventListener('hashchange', () => {
-    const h = readHash(); if (!h) return;
+    const h = readHash(); if (!h || history.state) return; // 뒤로 가기는 popstate에서 처리했습니다.
     if (h.view === 'list') { if (view !== 'list') setView('list'); }
     else goTo(h.day, true);
   });
@@ -1157,8 +1224,8 @@
   });
   $('adminBtn').addEventListener('click', openManage);
   $('dday').addEventListener('click', ev => {
-    const btn = ev.target.closest('[data-date]'); if (!btn) return;
-    goTo(btn.dataset.date, true);
+    if (ev.target.closest('#todayMeal')) { openDay(today); $('mealBox').scrollIntoView({ behavior: calm.matches ? 'instant' : 'smooth', block: 'center' }); return; }
+    const btn = ev.target.closest('[data-date]'); if (btn) openDay(btn.dataset.date);
   });
   $('logoutBtn').addEventListener('click', signOut);
   $('termsBtn').addEventListener('click', () => $('termsDialog').showModal());
@@ -1346,7 +1413,7 @@
     const now = kstToday();
     if (now === today) return;
     if (Number(now.slice(0, 4)) > YEAR) { if (!document.querySelector('dialog[open]')) location.reload(); return; }
-    today = now; renderDday(); renderNotice();
+    today = now; mealDay = ''; renderDday(); renderNotice();
     if (view === 'list') renderYear(); else render();
   }
   setInterval(checkDay, 60 * 1000);
