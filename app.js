@@ -1,5 +1,5 @@
 (() => {
-  if (document.documentElement.dataset.gate) return; // 안드로이드 휴대폰: gate.js가 앱 설치 화면을 보여 줍니다.
+  if (document.documentElement.dataset.gate) return; // 안드로이드는 앱 설치 화면, iPhone·iPad는 phone.js가 대신합니다(gate.js).
   const cfg = window.SCHOOL_CALENDAR_CONFIG || {};
   const fb = cfg.firebase && cfg.firebase.apiKey && cfg.firebase.projectId ? cfg.firebase : null;
   const $ = id => document.getElementById(id);
