@@ -31,8 +31,7 @@
   const DOUBLE_TAP_MS = 450;
   const isAdmin = () => !!session && session.role === 'admin';
   const phone = matchMedia('(max-width: 720px)'), oneColumn = matchMedia('(max-width: 1023px)'), // style.css의 나눔 기준과 같습니다.
-    lying = matchMedia('(max-height: 480px) and (min-width: 721px) and (pointer: coarse)'), // 가로로 눕힌 휴대폰
-    coarse = matchMedia('(pointer: coarse)');
+    lying = matchMedia('(max-height: 480px) and (min-width: 721px) and (pointer: coarse)'); // 가로로 눕힌 휴대폰
   let showPast = false; // 휴대폰의 1년 목록은 지난 일정을 접어 둡니다.
 
   const escapeHTML = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -351,8 +350,7 @@
   }
   function showNote() {
     $('legendNote').textContent = isAdmin() ? '날짜나 일정을 두 번 누르면 바로 추가·수정할 수 있습니다.'
-      : gradeFilter ? `${gradeFilter}학년 일정과 전체 학년 일정만 보입니다.` : phone.matches ? '날짜를 누르면 일정과 급식이 나오고, 옆으로 밀면 달이 바뀝니다.'
-      : oneColumn.matches || coarse.matches ? '날짜를 선택하면 해당 일정이 표시됩니다.' : '날짜를 누르면 오른쪽에 일정과 급식이 나옵니다 · PageUp·PageDown 달 넘기기 · T 오늘';
+      : gradeFilter ? `${gradeFilter}학년 일정과 전체 학년 일정만 보입니다.` : phone.matches ? '날짜를 누르면 일정과 급식이 나오고, 옆으로 밀면 달이 바뀝니다.' : '날짜를 선택하면 해당 일정이 표시됩니다.';
   }
 
   /* ---------- 화면: 달력 ---------- */
@@ -380,12 +378,12 @@
       const holiday = dayEvents.find(e => e.isPublic), own = dayEvents.filter(e => !e.isPublic).length;
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = `day${date.getDay() === 0 ? ' sunday' : ''}${date.getDay() === 6 ? ' saturday' : ''}${holiday ? ' red-day' : ''}${day === selected ? ' selected' : ''}${day === today ? ' today' : ''}${day < today ? ' past' : ''}${dayEvents.length ? ' has-event' : ''}`;
+      cell.className = `day${date.getDay() === 0 ? ' sunday' : ''}${date.getDay() === 6 ? ' saturday' : ''}${holiday ? ' red-day' : ''}${day === selected ? ' selected' : ''}${day === today ? ' today' : ''}${dayEvents.length ? ' has-event' : ''}`;
       cell.dataset.date = day;
       cell.setAttribute('aria-pressed', String(day === selected));
       if (day === today) cell.setAttribute('aria-current', 'date');
       cell.setAttribute('aria-label', `${month + 1}월 ${n}일${holiday ? `, ${holiday.title}` : ''}${own ? `, 일정 ${own}개` : ''}`);
-      cell.innerHTML = `<span class="day-num">${n}</span><span class="day-events">${dayEvents.map(e => `<span class="event-chip ${e.category}${e.isPublic ? ' public' : ''}" data-id="${escapeHTML(e.id || '')}" title="${escapeHTML(e.start === e.end ? e.title : `${e.title} · ${rangeText(e)}`)}">${markTag(e, true)}${chipTitle(e.title)}</span>`).join('')}</span>`;
+      cell.innerHTML = `<span class="day-num">${n}</span><span class="day-events">${dayEvents.map(e => `<span class="event-chip ${e.category}${e.isPublic ? ' public' : ''}" data-id="${escapeHTML(e.id || '')}">${markTag(e, true)}${chipTitle(e.title)}</span>`).join('')}</span>`;
       cell.addEventListener('click', ev => {
         const now = Date.now(), chip = ev.target.closest('.event-chip');
         const isDouble = lastTap.day === day && now - lastTap.at < DOUBLE_TAP_MS;
@@ -401,7 +399,6 @@
     }
     for (let i = first.getDay() + days; i % 7; i++) blank();
     renderAgenda();
-    renderMonthBox();
     syncHash();
   }
   // 휴대폰 맨 위 상태 표시줄을 머리글 색과 맞춥니다.
@@ -421,26 +418,13 @@
   const focusSelected = () => { const el = $('calendarGrid').querySelector(`[data-date="${selected}"]`); if (el) el.focus({ preventScroll: true }); };
   function renderAgenda() {
     const dt = new Date(`${selected}T00:00:00`);
-    $('agendaHeading').textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 ${WEEKDAYS[dt.getDay()]}요일`;
+    $('agendaHeading').textContent = `${dt.getMonth() + 1}월 일정`;
     $('agendaDate').textContent = `${dt.getMonth() + 1}월 ${dt.getDate()}일 · ${WEEKDAYS[dt.getDay()]}요일`;
-    const gap = dayNumber(selected) - dayNumber(today);
-    $('agendaRel').textContent = gap === 0 ? '오늘' : gap === 1 ? '내일' : gap === -1 ? '어제' : gap > 0 ? `${gap}일 뒤` : `${-gap}일 전`;
     const found = shownEvents().filter(e => isWithin(e, selected));
     $('agendaList').innerHTML = found.length ? found.map(e => `<article class="agenda-item${e.isPublic ? ' public' : ''}${e.start === e.end ? ' one-day' : ''}"><span class="agenda-marker ${e.isPublic ? 'public' : e.category}"></span><div><span class="agenda-range">${e.start === e.end ? shortDate(e.start) : `${shortDate(e.start)} — ${shortDate(e.end)}`}</span><h4>${escapeHTML(e.title)}</h4>${markLine(e)}${e.note ? `<p class="agenda-note">${escapeHTML(e.note)}</p>` : ''}${linkTag(e, 'agenda-link', '관련 링크 열기')}</div><span class="category-label">${categoryName(e)}</span></article>`).join('')
       : '<div class="empty-agenda">등록된 일정이 없는 날입니다.</div>';
     $('prevDay').disabled = selected === yearStart; $('nextDay').disabled = selected === yearEnd;
     renderMeal();
-  }
-  // PC 오른쪽 칸: 보고 있는 달의 일정을 한눈에 봅니다(좁은 화면에서는 CSS로 숨김). 누르면 그 날짜로 갑니다.
-  function renderMonthBox() {
-    const [a, b] = monthRange(), md = d => `${Number(d.slice(5, 7))}.${Number(d.slice(8, 10))}`;
-    const list = shownEvents().filter(e => e.start <= b && e.end >= a).sort(byDate);
-    $('monthBoxHeading').textContent = `${month + 1}월 일정`;
-    $('monthBoxCount').textContent = `${list.filter(e => !e.isPublic).length}건`;
-    $('monthBoxList').innerHTML = list.length ? list.map(e => {
-      const cat = e.isPublic ? 'public' : e.category, jump = e.start < a ? a : e.start;
-      return `<li><button type="button" class="mb-row ${cat}${isWithin(e, selected) ? ' on' : ''}${e.end < today ? ' past' : ''}" data-date="${jump}"><span class="mb-date">${e.start === e.end ? withWeekday(e.start) : `${md(e.start)}–${md(e.end)}`}</span><span class="mb-title">${markTag(e, true)}${escapeHTML(e.title)}</span></button></li>`;
-    }).join('') : '<li class="month-box-empty">이 달에는 일정이 없습니다.</li>';
   }
 
   /* ---------- 나이스 교육정보 개방 포털: 인증키 없이 쓰므로 한 번에 5건까지만 옵니다 ---------- */
@@ -605,7 +589,6 @@
     const all = own.concat(hol).filter(hit).sort((a, b) => a.start.localeCompare(b.start) || (b.isPublic ? 1 : 0) - (a.isPublic ? 1 : 0) || a.title.localeCompare(b.title));
     // 휴대폰에서는 다가오는 일정부터 보여 주고 지난 일정은 접어 둡니다. 검색할 때와 인쇄할 때는 모두 보입니다.
     const past = all.filter(e => e.end < today);
-    const dimPast = !phone.matches && full !== true && listYear === YEAR; // PC는 지난 일정을 흐리게(인쇄본은 그대로)
     const canFold = phone.matches && full !== true && !q && !recentOnly && listYear === YEAR && past.length > 0 && past.length < all.length;
     const rows = canFold && !showPast ? all.filter(e => e.end >= today) : all;
     $('pastToggle').hidden = !canFold;
@@ -618,8 +601,7 @@
       const m = Number((e.start < `${listYear}-01-01` ? `${listYear}-01-01` : e.start).slice(5, 7));
       if (m !== current) { current = m; html += `<tr class="month-row"><th colspan="3" scope="rowgroup">${m}월</th></tr>`; }
       const cat = e.isPublic ? 'public' : e.category, jump = e.start < `${listYear}-01-01` ? `${listYear}-01-01` : e.start;
-      const cls = [e.isPublic && 'public', dimPast && e.end < today && 'past'].filter(Boolean).join(' ');
-      html += `<tr${listYear === YEAR ? ` data-date="${jump}"` : ''}${cls ? ` class="${cls}"` : ''}><td class="yt-date">${rangeText(e)}</td><td class="yt-title">${markTag(e)}${escapeHTML(e.title)}${markOf(e) === 'changed' ? `<small class="yt-sub">원래 ${prevText(e)}</small>` : ''}${e.note ? `<small class="yt-sub">${escapeHTML(e.note)}</small>` : ''}${linkTag(e, 'yt-link', '관련 링크')}</td><td class="yt-cat"><i class="dot ${cat}"></i>${categoryName(e)}</td></tr>`;
+      html += `<tr${listYear === YEAR ? ` data-date="${jump}"` : ''}${e.isPublic ? ' class="public"' : ''}><td class="yt-date">${rangeText(e)}</td><td class="yt-title">${markTag(e)}${escapeHTML(e.title)}${markOf(e) === 'changed' ? `<small class="yt-sub">원래 ${prevText(e)}</small>` : ''}${e.note ? `<small class="yt-sub">${escapeHTML(e.note)}</small>` : ''}${linkTag(e, 'yt-link', '관련 링크')}</td><td class="yt-cat"><i class="dot ${cat}"></i>${categoryName(e)}</td></tr>`;
     });
     const empty = q ? `‘${escapeHTML(query)}’에 맞는 일정이 없습니다.` : recentOnly ? '최근 7일 동안 바뀐 일정이 없습니다.' : '등록된 일정이 없습니다.';
     $('yearBody').innerHTML = html || `<tr><td colspan="3" class="empty-agenda">${empty}</td></tr>`;
@@ -1191,34 +1173,6 @@
     if (target.getFullYear() !== YEAR) return;
     month = target.getMonth(); selected = dateISO(target); render(); focusSelected();
   });
-  // PC 키보드: PageUp·PageDown으로 달을 넘기고(같은 날짜 유지), 아무 곳도 고르지 않았을 때는 ← →로도 넘깁니다. T는 오늘.
-  document.addEventListener('keydown', ev => {
-    if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey || view !== 'calendar' || document.querySelector('dialog[open]')) return;
-    const t = ev.target;
-    if (t.closest && t.closest('input, select, textarea, [contenteditable]')) return;
-    const free = t === document.body || t === document.documentElement;
-    const step = { PageUp: -1, PageDown: 1 }[ev.key] || (free ? { ArrowLeft: -1, ArrowRight: 1 }[ev.key] : 0);
-    if (step) {
-      ev.preventDefault();
-      const m = month + step;
-      if (m < 0 || m > 11) return;
-      const d = Math.min(Number(selected.slice(8, 10)), new Date(YEAR, m + 1, 0).getDate());
-      month = m; selected = `${YEAR}-${pad(m + 1)}-${pad(d)}`; render(); focusSelected(); slide($('calendarGrid'), step);
-      return;
-    }
-    if (/^[tTㅅ]$/.test(ev.key) && !ev.shiftKey) { ev.preventDefault(); goTo(today, false); }
-  });
-  // 여러 날에 걸친 일정: 마우스를 올리면 같은 일정의 다른 날짜 칸도 함께 표시합니다.
-  const clearHover = () => $('calendarGrid').querySelectorAll('.event-chip.hover').forEach(c => c.classList.remove('hover'));
-  $('calendarGrid').addEventListener('mouseover', ev => {
-    const chip = ev.target.closest('.event-chip'), id = chip ? chip.dataset.id : '';
-    if (chip && chip.classList.contains('hover')) return;
-    clearHover();
-    if (id) $('calendarGrid').querySelectorAll(`.event-chip[data-id="${CSS.escape(id)}"]`).forEach(c => c.classList.add('hover'));
-  });
-  $('calendarGrid').addEventListener('mouseleave', clearHover);
-  $('monthBoxList').addEventListener('click', ev => { const b = ev.target.closest('[data-date]'); if (b) goTo(b.dataset.date, false); });
-  oneColumn.addEventListener('change', showNote);
   function markGrade() {
     document.querySelectorAll('[data-grade]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.grade === gradeFilter)));
     showNote();
